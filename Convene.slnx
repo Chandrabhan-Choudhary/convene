@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Convene.API/Convene.API.csproj" />
+    <Project Path="src/Convene.Application/Convene.Application.csproj" />
+    <Project Path="src/Convene.Domain/Convene.Domain.csproj" />
+    <Project Path="src/Convene.Infrastructure/Convene.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Convene.UnitTests/Convene.UnitTests.csproj" />
+  </Folder>
+</Solution>
