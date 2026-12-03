@@ -31,9 +31,12 @@ const inputStyle = {
   colorScheme: 'dark',
 };
 
+const toDateTimeLocal = (iso) => (iso ? iso.slice(0, 16) : '');
+
 export default function OrganiserPage() {
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [editingId, setEditingId] = useState(null);
 
   const loadEvents = async () => {
     const { data } = await api.get('/events');
@@ -41,26 +44,62 @@ export default function OrganiserPage() {
   };
 
   useEffect(() => {
-    loadEvents();
+    let cancelled = false;
+    api.get('/events').then(({ data }) => {
+      if (!cancelled) setEvents(data);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const handleCreate = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    await api.post('/events', { ...form, capacity: Number(form.capacity) });
+    const payload = { ...form, capacity: Number(form.capacity) };
+
+    if (editingId) {
+      await api.put(`/events/${editingId}`, payload);
+      setEditingId(null);
+    } else {
+      await api.post('/events', payload);
+    }
+
     setForm(INITIAL_FORM);
     loadEvents();
   };
 
+  const handleEdit = (ev) => {
+    setEditingId(ev.id);
+    setForm({
+      title: ev.title || '',
+      description: ev.description || '',
+      category: ev.category || 'Tech',
+      location: ev.location || '',
+      startDate: toDateTimeLocal(ev.startDate),
+      endDate: toDateTimeLocal(ev.endDate),
+      capacity: ev.capacity || 50,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setForm(INITIAL_FORM);
+  };
+
   const handleDelete = async (id) => {
     await api.delete(`/events/${id}`);
+    if (editingId === id) handleCancelEdit();
     loadEvents();
   };
 
   return (
     <div className="split">
       <div className="card">
-        <h2 style={{ marginBottom: '16px' }}>Create Event</h2>
-        <form onSubmit={handleCreate}>
+        <h2 style={{ marginBottom: '16px' }}>
+          {editingId ? 'Edit Event' : 'Create Event'}
+        </h2>
+        <form onSubmit={handleSubmit}>
           <label style={labelStyle}>Title</label>
           <input
             style={inputStyle}
@@ -126,9 +165,20 @@ export default function OrganiserPage() {
             required
           />
 
-          <button type="submit" style={{ width: '100%', marginTop: '4px' }}>
-            Publish Event
-          </button>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+            <button type="submit" style={{ flex: 1 }}>
+              {editingId ? 'Update Event' : 'Publish Event'}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                style={{ background: '#374151', color: '#f9fafb' }}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
       </div>
 
@@ -144,13 +194,18 @@ export default function OrganiserPage() {
               <p className="meta">
                 {ev.confirmedCount}/{ev.capacity} confirmed · {ev.waitlistedCount} waitlisted
               </p>
-              <button
-                className="danger"
-                style={{ marginTop: '0.5rem' }}
-                onClick={() => handleDelete(ev.id)}
-              >
-                Delete
-              </button>
+              <div style={{ display: 'flex', gap: '8px', marginTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  style={{ background: '#374151', color: '#f9fafb' }}
+                  onClick={() => handleEdit(ev)}
+                >
+                  Edit
+                </button>
+                <button className="danger" onClick={() => handleDelete(ev.id)}>
+                  Delete
+                </button>
+              </div>
             </div>
           ))
         )}
